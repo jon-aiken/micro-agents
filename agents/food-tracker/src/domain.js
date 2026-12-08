@@ -43,9 +43,9 @@ export class FoodTracker {
   }
 }
 
-function requireText(value, name) { if (typeof value !== 'string' || !value.trim()) throw new Error(`${name} is required`); }
-function requireDate(value, name) { if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) throw new Error(`${name} must be a timestamp`); }
-function validateItems(items) {
+export function requireText(value, name) { if (typeof value !== 'string' || !value.trim()) throw new Error(`${name} is required`); }
+export function requireDate(value, name) { if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) throw new Error(`${name} must be a timestamp`); }
+export function validateItems(items) {
   if (!Array.isArray(items)) throw new Error('items must be an array');
   return items.map(item => {
     requireText(item?.name, 'item name');
