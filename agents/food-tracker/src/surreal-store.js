@@ -5,10 +5,11 @@ import { requireText, requireDate, validateItems } from './domain.js';
 // This service runs in a trusted backend. Scope must come from authenticated context.
 export class SurrealFoodTracker {
   constructor(db) { this.db = db; }
-  static async connect({ url, namespace, database, username, password }) {
+  static async connect({ url, namespace, database, username, password, authLevel = 'database' }) {
     for (const [key, value] of Object.entries({ url, namespace, database, username, password })) requireText(value, key);
     const db = new Surreal();
-    await db.connect(url); await db.use({ namespace, database }); await db.signin({ username, password });
+    await db.connect(url); await db.use({ namespace, database });
+    await db.signin(authLevel === 'root' ? { username, password } : { namespace, database, username, password });
     return new SurrealFoodTracker(db);
   }
   async close() { await this.db.close(); }
@@ -38,15 +39,27 @@ export class SurrealFoodTracker {
     const [rows] = await this.db.query('SELECT * FROM food_event WHERE owner = $owner ORDER BY receivedAt', { owner: scope });
     return rows.map(row => this.#normalize(row));
   }
-  async correct(scope, id, { items, at }) {
+  async correct(scope, id, { items, at, correctionId = null }) {
     requireDate(at, 'at'); const replacement = validateItems(items);
     for (let attempt = 0; attempt < 5; attempt++) {
       const meal = await this.get(scope, id);
-      const correction = { at, previousItems: meal.currentItems, items: replacement };
+      if (correctionId && meal.corrections.some(c => c.correctionId === correctionId)) return meal;
+      const correction = { at, correctionId, previousItems: meal.currentItems, items: replacement };
       const [rows] = await this.db.query('UPDATE $id SET currentItems = $items, corrections += [$correction], status = "corrected", revision += 1 WHERE owner = $owner AND revision = $revision RETURN AFTER', { id: new RecordId('food_event', id), owner: scope, revision: meal.revision, items: replacement, correction });
       if (rows.length) return this.#normalize(rows[0]);
     }
     throw new Error('Meal changed concurrently; retry correction');
+  }
+  async saveImage(scope, attachmentId, image) {
+    requireText(scope, 'scope'); requireText(attachmentId, 'attachmentId');
+    if (!Buffer.isBuffer(image?.bytes) || image.bytes.length > 8_000_000 || !['image/jpeg', 'image/png', 'image/webp'].includes(image.mime)) throw new Error('Invalid image');
+    const key = createHash('sha256').update(JSON.stringify([scope, attachmentId])).digest('hex');
+    const id = new RecordId('food_image', key);
+    try { await this.db.create(id).content({ owner: scope, attachmentId, mime: image.mime, base64: image.bytes.toString('base64') }); }
+    catch (error) {
+      const existing = await this.db.select(id).catch(() => null);
+      if (!existing || existing.owner !== scope || existing.attachmentId !== attachmentId) throw error;
+    }
   }
   async confirm(scope, id) {
     requireText(scope, 'scope'); requireText(id, 'id');
