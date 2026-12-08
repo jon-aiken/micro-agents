@@ -25,7 +25,7 @@ export function photonClient({ projectId, apiKey, fetchImpl = fetch }) {
       return { mime, bytes };
     },
     async send(message, text) {
-      const r = await fetchImpl(`${root}/messages`, { method: 'POST', headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', 'idempotency-key': `food-reply-${message.id}` }, body: JSON.stringify({ spaceId: message.spaceId, senderId: message.agentId, parentMessageId: message.id, content: { type: 'text', format: 'plain', text } }), signal: AbortSignal.timeout(30000) });
+      const r = await fetchImpl(`${root}/messages`, { method: 'POST', headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', 'idempotency-key': `food-reply-v2-${message.id}` }, body: JSON.stringify({ spaceId: message.spaceId, senderId: message.agentId, content: { type: 'text', format: 'plain', text } }), signal: AbortSignal.timeout(30000) });
       if (!r.ok) throw new Error(`Photon send failed: HTTP ${r.status}`);
       return r.json();
     }
