@@ -1,6 +1,7 @@
 // A trusted caller supplies the scope derived from the allowed Photon sender.
 export async function processMessage(message, { scope, store, model, channel }) {
   const text = message.text.trim();
+  if (!message.attachmentId && /^wake[ -]?up[.! ]*$/i.test(text)) return 'I’m awake and ready. Send me a photo of your food or ask about your logged meals.';
   const save = /^remember (goal|preference|allergy):\s*(.+)$/is.exec(text);
   if (save && !message.attachmentId) {
     await store.remember(scope, save[1].toLowerCase(), save[2]);
@@ -15,6 +16,7 @@ export async function processMessage(message, { scope, store, model, channel }) 
   const recent = meals.slice(-10);
   const result = await model({ text: message.text, image, memories, meals: recent.map(m => ({ id: m.id, items: m.currentItems, status: m.status, receivedAt: m.receivedAt })) });
   const latest = recent.at(-1);
+  if (!image && result.action === 'propose') return 'I can log a meal from a photo. Please send one, or ask about a meal you have already logged.';
   if (image && result.action === 'propose' && result.items.length) {
     await store.saveImage(scope, message.attachmentId, image);
     await store.propose(scope, { eventId: message.id, source: { imageRef: message.attachmentId, text: message.text }, receivedAt: message.receivedAt, assessment: { items: result.items, model: 'openai', notes: result.notes } });
