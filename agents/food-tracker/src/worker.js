@@ -19,8 +19,11 @@ export async function startWorker(env = process.env) {
   let epoch = 0, queue = Promise.resolve(), stopped = false;
   const socket = io('https://api.photon.codes', { path:`/v1/projects/${env.PHOTON_PROJECT_ID}/events/ws`, addTrailingSlash:false, transports:['websocket'], extraHeaders:{Authorization:`Bearer ${env.PHOTON_API_KEY}`}, autoConnect:false });
   socket.on('connect', () => socket.emit('subscribe', {startSeq:cursor,apiVersion:'2026-07-01'}, result => {
-    if (!result.ok) { console.error('Photon subscription rejected:', result.error?.code); stopped = true; socket.disconnect(); return; }
-    if (cursor === 0 && result.startSeq > 0) cursor = result.startSeq;
+    if (!result.ok) { console.error('Photon subscription rejected:', result.error?.code); process.exit(1); }
+    if (cursor === 0 && result.startSeq > 0) {
+      cursor = result.startSeq;
+      queue = queue.then(() => store.db.upsert(cursorId).content({ seq: cursor })).catch(error => { console.error('Cursor initialisation failed:', error.message); process.exit(1); });
+    }
     console.log('Food tracker is listening for the configured sender.');
   }));
   socket.on('disconnect', () => { epoch++; });
@@ -40,7 +43,7 @@ export async function startWorker(env = process.env) {
         await channel.send(message, outbox.text);
       }
       await store.db.upsert(cursorId).content({ seq }); cursor = seq;
-    }).catch(error => { stopped = true; console.error('Processing stopped; cursor preserved:', error.message); socket.disconnect(); process.exitCode=1; });
+    }).catch(error => { stopped = true; console.error('Processing stopped; cursor preserved:', error.message); socket.disconnect(); process.exit(1); });
   });
   socket.on('connect_error', error => console.error('Photon connection failed:', error.message));
   socket.connect();
