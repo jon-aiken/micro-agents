@@ -37,3 +37,14 @@ test('explicit memories are saved, recalled and forgotten without invoking the m
   assert.match(await processMessage(text('what do you remember?'),deps),/not asked/);
   assert.equal(called,false);
 });
+
+test('WhatsApp send uses a plain space message and stable idempotency key', async () => {
+  const {photonClient} = await import('../src/photon.js');
+  let request;
+  const client = photonClient({projectId:'project',apiKey:'fixture',fetchImpl:async (url,options) => {request={url,...options};return {ok:true,json:async()=>({status:'accepted'})}}});
+  await client.send(message,'Hello');
+  const body=JSON.parse(request.body);
+  assert.equal(body.spaceId,message.spaceId);
+  assert.equal(body.parentMessageId,undefined);
+  assert.equal(request.headers['idempotency-key'],`food-reply-v2-${message.id}`);
+});
