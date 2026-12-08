@@ -50,6 +50,23 @@ export class SurrealFoodTracker {
     }
     throw new Error('Meal changed concurrently; retry correction');
   }
+  async remember(scope, kind, value) {
+    requireText(scope, 'scope'); requireText(value, 'memory');
+    if (!['goal', 'preference', 'allergy'].includes(kind) || value.length > 500) throw new Error('Invalid memory');
+    const key = createHash('sha256').update(JSON.stringify([scope, kind])).digest('hex');
+    await this.db.upsert(new RecordId('user_memory', key)).content({owner: scope, kind, value: value.trim(), source: 'user', updatedAt: new Date().toISOString()});
+  }
+  async memories(scope) {
+    requireText(scope, 'scope');
+    const [rows] = await this.db.query('SELECT kind, value, source FROM user_memory WHERE owner = $owner', {owner: scope});
+    return rows;
+  }
+  async forget(scope, kind) {
+    requireText(scope, 'scope');
+    if (!['goal', 'preference', 'allergy'].includes(kind)) throw new Error('Invalid memory kind');
+    const key = createHash('sha256').update(JSON.stringify([scope, kind])).digest('hex');
+    await this.db.query('DELETE $id WHERE owner = $owner', {id: new RecordId('user_memory', key), owner: scope});
+  }
   async saveImage(scope, attachmentId, image) {
     requireText(scope, 'scope'); requireText(attachmentId, 'attachmentId');
     if (!Buffer.isBuffer(image?.bytes) || image.bytes.length > 8_000_000 || !['image/jpeg', 'image/png', 'image/webp'].includes(image.mime)) throw new Error('Invalid image');
