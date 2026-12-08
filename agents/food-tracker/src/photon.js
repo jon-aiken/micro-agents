@@ -16,9 +16,15 @@ export function photonClient({ projectId, apiKey, fetchImpl = fetch }) {
   const root = `https://api.photon.codes/v1/projects/${encodeURIComponent(projectId)}`;
   return {
     async download(id) {
-      checkId(id); const r = await fetchImpl(`${root}/attachments/${id}/content`, { headers: { authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(30000) });
+      checkId(id); let r, mime;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        r = await fetchImpl(`${root}/attachments/${id}/content`, { headers: { authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(30000) });
+        mime = r.headers.get('content-type')?.split(';')[0];
+        if (r.ok && ['image/jpeg','image/png','image/webp'].includes(mime)) break;
+        if (attempt === 3 || !(r.status === 409 || (r.ok && (!mime || mime === 'application/octet-stream')))) break;
+        await r.body?.cancel(); await new Promise(resolve => setTimeout(resolve, 3000));
+      }
       if (!r.ok) throw new Error(`Photon attachment failed: HTTP ${r.status}`);
-      const mime = r.headers.get('content-type')?.split(';')[0];
       if (!['image/jpeg','image/png','image/webp'].includes(mime)) throw new Error('Unsupported image type');
       const length = Number(r.headers.get('content-length')); if (length > 8_000_000) throw new Error('Image is too large');
       const bytes = Buffer.from(await r.arrayBuffer()); if (bytes.length > 8_000_000) throw new Error('Image is too large');
