@@ -48,3 +48,8 @@ test('WhatsApp send uses a plain space message and stable idempotency key', asyn
   assert.equal(body.parentMessageId,undefined);
   assert.equal(request.headers['idempotency-key'],`food-reply-v2-${message.id}`);
 });
+
+test('wake-up acknowledges readiness without inventing or saving a meal', async () => {
+  const result=await processMessage({...message,attachmentId:null,text:'wake up'},{scope:'alice',store:{},model:async()=>{throw Error('must not call model')},channel:{}});
+  assert.match(result,/awake and ready/i);
+});
