@@ -29,3 +29,8 @@ Acceptance: fictional photo plus message produces a labelled proposal; correctio
 
 ## Open decisions and constraints
 Photon Beta's shared WhatsApp line is observed in the separate Brawn Demo, with a delivered reply, but no food-tracker integration or inbound image test has been verified. Dedicated project/number availability and webhook details remain to be established. Choose hosted SurrealDB, private object storage and data lifecycle before real personal data. MCP transport and deployment are later decisions. A prototype is not production, nutritional, clinical or allergy-safety validation.
+
+## Evidence update: 8 December 2026
+A separate Food Tracker project was created in Jonathan's personal Photon organisation. The user paired their number; the dashboard shows an inbound WhatsApp text on the assigned shared line. The channel has not been connected to the agent and inbound image handling, outgoing replies, delivery retries and webhook authentication are unverified.
+
+The SurrealDB JavaScript adapter is implemented and tested locally with SDK 2.2.2 and SurrealDB 4.0.1. Synthetic tests covered creation, duplicate delivery, correction provenance, cross-owner denial, reconnect and a concurrent-correction exercise; one corrected fixture survived a local server restart. The DB uses a schemaless table and privileged test credentials; authorization is enforced by trusted application methods, not tested database grants. Persistence in hosted infrastructure, backup, deletion, real images and production isolation remain unverified. The local tests do not prove a complete agent or deployed workflow.
