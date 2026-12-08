@@ -1,0 +1,31 @@
+# Micro Agents: food tracker first slice
+
+Status: in progress, 8 December 2026. Owner: Jonathan. Demonstrator, not a health service.
+
+## Outcome and journey
+A person sends a meal photo from WhatsApp, receives an uncertain identification, corrects it, and later asks what they ate. The reply uses the corrected record and can offer general suggestions grounded in recorded meals. Show the source and uncertainty. Prioritise a real iPhone and Photon WhatsApp, with synthetic data until boundaries are verified.
+
+## Domain v0.1
+- Person: scoped owner, timezone and optionally user-stated allergies and preferences.
+- Food event: occurred time if supplied, otherwise unknown; received time is separate. Status proposed, confirmed or corrected.
+- Source: original image reference, sender message and time. Images in private object storage; do not expose public URLs.
+- Assessment: candidate food items, portions and calorie range, unknowns and model/version; a proposal, not fact.
+- Correction: user-authored replacement, time and previous value. Never overwrite the assessment.
+- Conversation and optional memory: contextual records, distinct from the authoritative event.
+
+Competency questions: What did I record today? What was guessed versus confirmed? Which source and correction support this meal? Does an identified ingredient possibly match a stated allergy? What patterns are supported by recorded meals?
+
+## Architecture and authority
+Photon channel -> authenticated incoming delivery -> trusted API on Render -> bounded LangChain/OpenAI workflow -> validated domain operations -> SurrealDB; private image storage. A future MCP adapter calls the same operations and receives server-resolved user scope. Agent-provided identifiers never grant access. Separate model interpretation from deterministic validation, ownership and state changes. No allergy-safe claims: hidden ingredients and cross-contact are unknown. Calories are rough ranges with assumptions; absent evidence means unknown. General suggestions are not diagnosis.
+
+## Delivery and evidence
+1. Domain, plan, MIT repository and local test harness.
+2. Implement meal proposal, correction and scoped retrieval, with provenance, time distinction and restart persistence in SurrealDB. Add image persistence and model interpretation behind adapters.
+3. Confirm the available Photon project/channel, webhook authentication, real image payloads, deduplication and reply semantics. Do not redirect or alter Brawn's existing demo. Provision separate tracker project/channel where available.
+4. Integrate LangChain/OpenAI and deploy to Render with secrets outside source control. Demonstrate the actual iPhone photo -> proposal -> correction -> later recall. Record exactly what works.
+5. Add MCP after core behaviour, then extract genuinely reusable capabilities for the next agent.
+
+Acceptance: fictional photo plus message produces a labelled proposal; correction remains distinct from the original; a fresh session returns the corrected event; unknown food and quantities stay unknown; possible allergy match warns without a safe claim; messages remain isolated to their owner; repeated delivery does not duplicate events; a failed model or channel operation is visible and recoverable. Exercise real image, retry, storage, scope and channel on the deployed environment before calling it live.
+
+## Open decisions and constraints
+Photon Beta's shared WhatsApp line is observed in the separate Brawn Demo, with a delivered reply, but no food-tracker integration or inbound image test has been verified. Dedicated project/number availability and webhook details remain to be established. Choose hosted SurrealDB, private object storage and data lifecycle before real personal data. MCP transport and deployment are later decisions. A prototype is not production, nutritional, clinical or allergy-safety validation.
