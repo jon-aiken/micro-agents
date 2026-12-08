@@ -5,14 +5,16 @@ import { SurrealFoodTracker } from '../src/surreal-store.js';
 
 const url = process.env.TEST_SURREAL_URL;
 test('SurrealDB persists scoped proposals and corrections across connections', { skip: !url }, async () => {
-  const config = { url, namespace: 'food_test', database: 'demo', username: process.env.TEST_SURREAL_USER, password: process.env.TEST_SURREAL_PASS };
+  const config = { url, namespace: 'food_test', database: 'demo', username: process.env.TEST_SURREAL_USER, password: process.env.TEST_SURREAL_PASS, authLevel: 'root' };
   const scope = randomUUID(); const at = '2026-12-08T12:00:00Z';
   let store = await SurrealFoodTracker.connect(config);
   const input = { eventId: randomUUID(), source: { imageRef: 'fixture:meal' }, receivedAt: at, assessment: { items: [{ name: 'salmon' }] } };
   try {
+    await store.saveImage(scope, 'fixture-image', {mime:'image/jpeg',bytes:Buffer.from('fixture')});
     const meal = await store.propose(scope, input);
     assert.equal((await store.propose(scope, input)).id, meal.id);
-    await store.correct(scope, meal.id, { items: [{ name: 'chicken' }], at });
+    await store.correct(scope, meal.id, { items: [{ name: 'chicken' }], at, correctionId:'message-correction' });
+    await store.correct(scope, meal.id, { items: [{ name: 'chicken' }], at, correctionId:'message-correction' });
     await assert.rejects(store.get('other-user', meal.id), /not found/);
     await assert.rejects(store.correct('other-user', meal.id, { items: [], at }), /not found/);
     await store.close(); store = await SurrealFoodTracker.connect(config);
