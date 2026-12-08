@@ -8,6 +8,7 @@ const message = { id:'pho_msg_abc', spaceId:'pho_spc_abc', agentId:'pho_usr_agen
 const food = name => [{name, quantity:null, calories:null, assumptions:null}];
 test('image proposal and subsequent correction recall through bounded operations', async () => {
   const store = new FoodTracker(); let imageSaved = false;
+  store.memories = async () => [];
   store.saveImage = async () => { imageSaved = true; };
   const channel = { download: async () => ({ mime:'image/jpeg', bytes:Buffer.from('fixture') }) };
   const model = async ({image,meals}) => image ? {action:'propose',items:food('salmon'),answer:'Is this salmon?',notes:null} : {action:'correct',items:food('chicken'),answer:`Changed ${meals[0].items[0].name} to chicken.`,notes:null};
@@ -22,4 +23,17 @@ test('rejects non-allowlisted senders and other projects', () => {
   assert.equal(extractMessage(event,'food','pho_usr_alice').attachmentId,message.attachmentId);
   assert.equal(extractMessage(event,'other','pho_usr_alice'),null);
   assert.equal(extractMessage(event,'food','pho_usr_bob'),null);
+});
+
+test('explicit memories are saved, recalled and forgotten without invoking the model', async () => {
+  let record = null; let called = false;
+  const store = {remember:async (_scope,kind,value) => {record={kind,value,source:'user'}}, memories:async () => record ? [record] : [], forget:async () => {record=null}};
+  const model = async () => {called=true; throw Error('model should not be called');};
+  const deps = {scope:'alice',store,model,channel:{}};
+  const text = value => ({...message,attachmentId:null,text:value});
+  assert.match(await processMessage(text('remember goal: eat more vegetables'),deps),/remember your goal/);
+  assert.match(await processMessage(text('what do you remember?'),deps),/eat more vegetables/);
+  assert.match(await processMessage(text('forget goal'),deps),/removed/);
+  assert.match(await processMessage(text('what do you remember?'),deps),/not asked/);
+  assert.equal(called,false);
 });
