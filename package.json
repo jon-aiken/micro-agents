@@ -3,7 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": {"test": "node --test agents/food-tracker/test/*.test.js"},
-  "engines": {"node": ">=22"},
-  "license": "MIT"
+  "scripts": {
+    "test": "node --test agents/food-tracker/test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "surrealdb": "2.2.2"
+  }
 }
